@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Microverse — A pixel-art-inspired 2D top-down futuristic research facility exploration game built with HTML5 Canvas, CSS3, and Vanilla JavaScript.">
+  <title>Microverse — Research Facility Exploration</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23060912'/%3E%3Crect x='3' y='3' width='10' height='10' rx='2' fill='%23c9ddf5'/%3E%3Crect x='4' y='6' width='8' height='4' fill='%230d1626'/%3E%3Crect x='5' y='7' width='2' height='2' fill='%2338e8ff'/%3E%3Crect x='9' y='7' width='2' height='2' fill='%2338e8ff'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <main class="game-viewport" id="gameViewport">
+      <canvas id="gameCanvas" aria-label="Microverse game canvas"></canvas>
+
+      <!-- Subtle atmospheric CRT scanlines and vignette -->
+      <div class="screen-fx" aria-hidden="true"></div>
+
+      <!-- Active Gameplay HUD -->
+      <header id="hud" class="hud hidden" aria-live="polite">
+        <div class="hud-left">
+          <div class="hud-panel hud-vitals">
+            <div class="hud-row">
+              <span class="hud-label">HULL</span>
+              <span id="hudHpText" class="hud-value value-green">100/100</span>
+            </div>
+            <div class="meter-track">
+              <div id="hudHpBar" class="meter-fill fill-green" style="width: 100%;"></div>
+            </div>
+          </div>
+
+          <div class="hud-panel hud-abilities">
+            <div class="ability-chip" id="hudDashChip">
+              <span class="key-badge">SHIFT</span>
+              <span class="ability-name">DASH</span>
+              <div class="mini-meter"><div id="hudDashBar" class="mini-fill fill-cyan" style="width: 100%;"></div></div>
+            </div>
+            <div class="ability-chip" id="hudEmpChip">
+              <span class="key-badge">SPACE</span>
+              <span class="ability-name">EMP</span>
+              <div class="mini-meter"><div id="hudEmpBar" class="mini-fill fill-purple" style="width: 100%;"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-center">
+          <div class="hud-panel hud-sector">
+            <span id="hudSectorLabel" class="sector-name">SECTOR 01 · CENTRAL HUB</span>
+            <div class="override-strip" aria-label="Facility override nodes">
+              <span id="nodeCyan" class="override-node node-cyan" title="Cryo Override (West Wing)">
+                <span class="node-dot"></span>CRYO
+              </span>
+              <span id="nodeGreen" class="override-node node-green" title="Bio Override (South Wing)">
+                <span class="node-dot"></span>BIO
+              </span>
+              <span id="nodePurple" class="override-node node-purple" title="Servo Override (East Wing)">
+                <span class="node-dot"></span>SERVO
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-right">
+          <div class="hud-panel hud-stats">
+            <div class="stat-box">
+              <span class="hud-label">CELLS</span>
+              <span id="hudCellsText" class="hud-value value-cyan">0 / 18</span>
+            </div>
+            <div class="stat-box">
+              <span class="hud-label">TIME</span>
+              <span id="hudTimeText" class="hud-value value-white">00:00</span>
+            </div>
+          </div>
+
+          <div class="hud-actions">
+            <button id="btnMute" class="icon-btn" type="button" title="Toggle Audio (M)" aria-label="Toggle Audio">
+              <span id="muteIcon">SFX: ON</span>
+            </button>
+            <button id="btnPause" class="icon-btn" type="button" title="Pause Game (P / Esc)" aria-label="Pause Game">
+              PAUSE
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Bottom Objective Toast / Hint Bar -->
+      <div id="hudBottom" class="hud-bottom hidden">
+        <div class="objective-bar">
+          <span class="objective-dot"></span>
+          <span id="hudObjectiveText">Activate all 3 Wing Overrides to unlock the Quantum Core.</span>
+        </div>
+        <div class="controls-inline" aria-hidden="true">
+          <span><kbd>WASD</kbd>/<kbd>↑↓←→</kbd> Move</span>
+          <span><kbd>E</kbd> Interact</span>
+          <span><kbd>SHIFT</kbd> Dash</span>
+          <span><kbd>SPACE</kbd> EMP</span>
+          <span><kbd>P</kbd> Pause</span>
+        </div>
+      </div>
+
+      <!-- Transient Banner Notification -->
+      <div id="eventBanner" class="event-banner hidden" role="status" aria-live="assertive"></div>
+
+      <!-- Start Screen Overlay -->
+      <section id="startScreen" class="overlay-screen">
+        <div class="overlay-card title-card">
+          <div class="title-badge">FACILITY LAB // UNIT-07</div>
+          <h1 class="game-title">MICROVERSE</h1>
+          <p class="game-subtitle">
+            Power down the rogue lab locks, outmaneuver patrol drones, collect energy cells, and escape through the Quantum Core.
+          </p>
+
+          <div class="legend-grid">
+            <div class="legend-item">
+              <span class="legend-swatch swatch-cyan"></span>
+              <div>
+                <strong>Cryo Wing (West)</strong>
+                <small>Push crates onto plates</small>
+              </div>
+            </div>
+            <div class="legend-item">
+              <span class="legend-swatch swatch-green"></span>
+              <div>
+                <strong>Bio Lab (South)</strong>
+                <small>Flip switches I → II → III</small>
+              </div>
+            </div>
+            <div class="legend-item">
+              <span class="legend-swatch swatch-purple"></span>
+              <div>
+                <strong>Servo Bay (East)</strong>
+                <small>Slip past timed lasers</small>
+              </div>
+            </div>
+          </div>
+
+          <div class="key-guide">
+            <div class="key-guide-item"><kbd>WASD</kbd> / <kbd>ARROWS</kbd><span>Move</span></div>
+            <div class="key-guide-item"><kbd>E</kbd><span>Interact</span></div>
+            <div class="key-guide-item"><kbd>SHIFT</kbd><span>Dash</span></div>
+            <div class="key-guide-item"><kbd>SPACE</kbd><span>EMP Stun</span></div>
+            <div class="key-guide-item"><kbd>P</kbd> / <kbd>ESC</kbd><span>Pause</span></div>
+            <div class="key-guide-item"><kbd>M</kbd><span>Sound</span></div>
+          </div>
+
+          <button id="btnStart" class="primary-btn" type="button">
+            <span>ENTER FACILITY</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Pause Menu Overlay -->
+      <section id="pauseScreen" class="overlay-screen hidden">
+        <div class="overlay-card modal-card">
+          <div class="modal-kicker kicker-cyan">SIMULATION HALTED</div>
+          <h2 class="modal-title">PAUSED</h2>
+          <div class="summary-grid compact">
+            <div class="summary-cell">
+              <span class="hud-label">ENERGY CELLS</span>
+              <strong id="pauseCells">0 / 18</strong>
+            </div>
+            <div class="summary-cell">
+              <span class="hud-label">OVERRIDES</span>
+              <strong id="pauseOverrides">0 / 3</strong>
+            </div>
+            <div class="summary-cell">
+              <span class="hud-label">HULL</span>
+              <strong id="pauseHp">100%</strong>
+            </div>
+            <div class="summary-cell">
+              <span class="hud-label">TIME</span>
+              <strong id="pauseTime">00:00</strong>
+            </div>
+          </div>
+          <div class="button-stack">
+            <button id="btnResume" class="primary-btn" type="button">RESUME</button>
+            <button id="btnRestartFromPause" class="secondary-btn" type="button">RESTART FACILITY</button>
+            <button id="btnTitleFromPause" class="ghost-btn" type="button">MAIN MENU</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Game Over Overlay -->
+      <section id="gameOverScreen" class="overlay-screen hidden">
+        <div class="overlay-card modal-card">
+          <div class="modal-kicker kicker-danger">SIGNAL LOST // UNIT-07 OFFLINE</div>
+          <h2 class="modal-title title-danger">GAME OVER</h2>
+          <p class="modal-desc">Your hull integrity dropped to zero inside the research complex.</p>
+          <div class="summary-grid">
+            <div class="summary-cell">
+              <span class="hud-label">ENERGY CELLS</span>
+              <strong id="overCells">0 / 18</strong>
+            </div>
+            <div class="summary-cell">
+              <span class="hud-label">OVERRIDES</span>
+              <strong id="overOverrides">0 / 3</strong>
+            </div>
+            <div class="summary-cell">
+              <span class="hud-label">TIME SURVIVED</span>
+              <strong id="overTime">00:00</strong>
+            </div>
+            <div class="summary-cell">
+              <span class="hud-label">SECTOR</span>
+              <strong id="overSector">HUB</strong>
+            </div>
+          </div>
+          <div class="button-stack">
+            <button id="btnRetry" class="primary-btn btn-danger" type="button">RETRY (R)</button>
+            <button id="btnTitleFromOver" class="ghost-btn" type="button">MAIN MENU</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Victory Overlay -->
+      <section id="victoryScreen" class="overlay-screen hidden">
+        <div class="overlay-card modal-card">
+          <div class="modal-kicker kicker-green">QUANTUM CORE STABILIZED</div>
+          <h2 class="modal-title title-victory">ESCAPED!</h2>
+          <p class="modal-desc">UNIT-07 cleared the Microverse facility and warped out through the portal.</p>
+          <div class="rank-display">
+            <span class="hud-label">MISSION RANK</span>
+            <strong id="victoryRank" class="rank-badge">A</strong>
+          </div>
+          <div class="summary-grid">
+            <div class="summary-cell">
+              <span class="hud-label">ENERGY CELLS</span>
+              <strong id="winCells">0 / 18</strong>
+            </div>
+            <div class="summary-cell">
+              <span class="hud-label">CLEAR TIME</span>
+              <strong id="winTime">00:00</strong>
+            </div>
+            <div class="summary-cell">
+              <span class="hud-label">DAMAGE TAKEN</span>
+              <strong id="winDamage">0</strong>
+            </div>
+            <div class="summary-cell">
+              <span class="hud-label">BEST TIME</span>
+              <strong id="winBestTime">--:--</strong>
+            </div>
+          </div>
+          <div class="button-stack">
+            <button id="btnPlayAgain" class="primary-btn btn-green" type="button">PLAY AGAIN (R)</button>
+            <button id="btnTitleFromWin" class="ghost-btn" type="button">MAIN MENU</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Ordered classic scripts so the game works via both file:// and http:// servers -->
+  <script defer src="js/constants.js"></script>
+  <script defer src="js/audio.js"></script>
+  <script defer src="js/sprites.js"></script>
+  <script defer src="js/map.js"></script>
+  <script defer src="js/entities.js"></script>
+  <script defer src="js/input.js"></script>
+  <script defer src="js/renderer.js"></script>
+  <script defer src="js/game.js"></script>
+  <script defer src="js/main.js"></script>
+</body>
+</html>
